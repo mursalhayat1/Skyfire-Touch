@@ -26,4 +26,7 @@ export const SYSTEMS = [
   { path: './ui/moves.js', order: 91 },            // movesHud — momentum / charge / INFERNO meter, move call-outs, move tips
   { path: './ui/touch.js', order: 92 },            // touchUI — touch layout: floating stick, aim / orbit / pinch, big buttons
   { path: './render/pipeline.js', order: 99 },     // game.pipeline — HDR, clouds composite, god rays, bloom, grade
+  // adaptive performance engine (12.11): device tier + runtime knob watchdog + dev overlay.
+  // After the pipeline in this list so it reads fresh stats, before nothing depends on it.
+  { path: './core/perf.js', order: 94 },
 ];

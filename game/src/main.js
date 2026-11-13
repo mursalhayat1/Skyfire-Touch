@@ -3,8 +3,13 @@
 //   ?skip=riders|titan (debug only: jump the director to a phase)    ?capture (preserveDrawingBuffer for screenshots)
 import { Game } from './core/game.js';
 import { createInput } from './core/input.js';
+import { setAutoQualityResolver } from './core/quality.js';
+import { detectDeviceTier } from './core/perf.js';
 import { SYSTEMS } from './systems.js';
 import { tr, lang, onLang } from './ui/i18n.js';
+
+// Quality 'auto' (the default): resolve the boot preset from the device tier (core/perf.js).
+setAutoQualityResolver(() => detectDeviceTier().preset);
 
 const params = new URLSearchParams(location.search);
 // a host page may preset parameters (the web build of the keyboard-and-mouse link sets 'touch=0', since a claude.ai

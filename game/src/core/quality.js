@@ -1,5 +1,12 @@
 // Quality presets. Systems read game.quality.<key>; add keys here rather than inventing local presets.
+// 'ultralow' (Adaptive perf engine, 12.11): the floor preset for 2 GB phones / weak iGPUs — every expensive
+// pass reduced or off (see core/perf.js, which also trims these knobs at runtime under 'auto').
 export const QUALITY = {
+  ultralow: {
+    maxDpr: 1, renderScale: 0.55, shadows: 0, shadowSize: 512, reflection: 0,
+    cloudScale: 0.16, cloudSteps: 36, cloudLightSteps: 3,
+    godrays: false, bloom: false, ao: false, vegetation: 0.18, terrainLod: 0.5, particles: 0.25, outlines: false,
+  },
   low: {
     maxDpr: 1, renderScale: 0.75, shadows: 0, shadowSize: 1024, reflection: 0.3,
     cloudScale: 0.25, cloudSteps: 48, cloudLightSteps: 4,
@@ -22,9 +29,27 @@ export const QUALITY = {
   },
 };
 
+/**
+ * Resolves the quality to run:
+ *   1. a URL ?quality= value (the player pinned it, or a host page did) — 'auto' allowed;
+ *   2. the saved 'skyfire.quality' mirror (the settings row writes it; 'auto' allowed);
+ *   3. 'auto' — resolved through resolver (core/perf.js device-tier detection; set by main.js);
+ *   4. 'high' if no resolver is installed (the pre-adaptive default).
+ * The saved value wins over 'auto' so a player who pinned Ultra keeps Ultra on a better day,
+ * and a player who picked Auto gets the tier preset fresh on every boot.
+ */
+let autoResolver = null;
+export function setAutoQualityResolver(fn) { autoResolver = fn; }
+
 export function pickQuality(requested) {
-  const name = QUALITY[requested] ? requested : (localStorageGet('skyfire.quality') || 'high');
-  return { ...(QUALITY[name] || QUALITY.high), name: QUALITY[name] ? name : 'high' };
+  let pick = requested || localStorageGet('skyfire.quality') || 'auto';
+  let name = QUALITY[pick] ? pick : 'auto';
+  const auto = name === 'auto';
+  if (auto) {
+    const resolved = autoResolver ? autoResolver() : null;
+    name = QUALITY[resolved] ? resolved : 'high';
+  }
+  return { ...(QUALITY[name] || QUALITY.high), name, auto };   // auto: the watchdog owns this preset
 }
 
 function localStorageGet(k) {

@@ -573,7 +573,9 @@ export function buildPause(api) {
 }
 
 // ---------------------------------------------------------------------------------------------------- settings
-const QUALITIES = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
+// Quality row: Auto = the adaptive engine owns graphics (device tier at boot, live knobs in flight — core/perf.js).
+// Auto resolves to ultralow/low/medium/high; the resolved name shows in the row's value line (segmented 'value').
+const QUALITIES = [['auto', 'Auto'], ['ultralow', 'Ultra low'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
 const CONFIRM_MS = 3000;          // a pick that asks for a second tap waits this long for it
 
 /**
@@ -704,7 +706,12 @@ export function buildSettings(api) {
   // a player who cannot read the language shown finds it at once (review round 1: at the column's end it was two screens
   // down on a landscape phone and under the fold of a 1280×800 laptop)
   if (LANG_CHOICE) segmented('language', 'Language', Object.entries(LANGS), { id: 'language', own: true, get: () => lang(), put: (l) => chooseLang(api, l) });
-  segmented('quality', 'Graphics quality', QUALITIES);
+  // quality: Auto shows the resolved preset in the value slot (the tier preset the engine is running).
+  const presetLabel = (n) => { const f = QUALITIES.find(([k]) => k === n); return f ? tr(f[1]) : ''; };
+  segmented('quality', 'Graphics quality', QUALITIES, {
+    id: 'quality',
+    value: () => (S.quality === 'auto' ? presetLabel(api.resolvedQuality?.()) : ''),
+  });
   segmented('hud', 'HUD', [['auto', 'Auto'], ['minimal', 'Minimal'], ['full', 'Full']], { value: () => (S.hud === 'auto' ? tr(mode().minimal ? 'Minimal' : 'Full') : '') });
   // HUD size (touch mode: hud.js scales the touch UI ×1.3 for a TV read from the sofa)
   segmented('hudSize', 'HUD size', [['normal', 'Normal'], ['large', 'Large (TV)']], { id: 'hudSize' });

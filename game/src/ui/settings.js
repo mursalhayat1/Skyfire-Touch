@@ -2,7 +2,7 @@
 // Quality is also mirrored to 'skyfire.quality', the key core/quality.js reads at boot.
 // Consumers: game.settings (same object as game.hud.settings), and the 'settings' event { settings, key }.
 export const DEFAULTS = {
-  quality: 'high',          // low | medium | high | ultra  -> game.setQuality()
+  quality: 'auto',          // auto (device tier, core/perf.js; the watchdog owns it) | ultralow | low | medium | high | ultra -> game.setQuality()
   mouseSensitivity: 1,      // multiplier, 0.25..3 (camera/aim owner reads it)
   invertY: false,
   master: 0.85,             // 0..1
@@ -31,7 +31,7 @@ export const DEFAULTS = {
 
 /** The allowed values of the string settings (anything else in a save falls back to the default). */
 export const CHOICES = {
-  quality: ['low', 'medium', 'high', 'ultra'],
+  quality: ['auto', 'ultralow', 'low', 'medium', 'high', 'ultra'],
   language: ['auto', 'en', 'ru'],          // (29.09) the title's "English | (other language)" and the Settings row save en / ru
   controls: ['auto', 'touch', 'desktop'],
   hud: ['auto', 'minimal', 'full'],

@@ -480,7 +480,7 @@ export class DamageRoll {
 }
 
 export default function createHud(game) {
-  const settings = loadSettings(game.quality?.name);
+  const settings = loadSettings(game.perfAuto ? null : game.quality?.name);
   if (!game.settings) game.settings = settings;       // shared read-only view for other systems (audio, camera)
   const nowReal = () => performance.now() / 1000;
 
@@ -702,6 +702,8 @@ export default function createHud(game) {
     fs,
     /** What Auto resolved to (Settings shows it): touch mode, minimal HUD. */
     mode: () => ({ touch, minimal, controls: settings.controls, hud: settings.hud }),
+    /** The preset the adaptive engine is actually running (the Auto row's value line, e.g. 'low'). */
+    resolvedQuality: () => game.quality?.name || '',
     // the pause menu's touch items: the same key edges the keyboard gives (V / P), taken by the camera in play
     cameraView() { resume(); inputTap('KeyV'); },
     photoMode() { resume(); inputTap('KeyP'); },
@@ -739,7 +741,17 @@ export default function createHud(game) {
   function change(key, value) {
     settings[key] = value;
     try {
-      if (key === 'quality' && game.quality?.name !== value) game.setQuality(value);
+      if (key === 'quality') {
+        if (value === 'auto') {
+          // Auto: hand the preset back to the adaptive engine (core/perf.js) — it re-resolves the
+          // device tier now and owns the preset (boot watchdog + live knobs) from here on.
+          game.perfAuto = true;
+          game.perf?.applyTier?.();
+        } else if (game.quality?.name !== value) {
+          game.perfAuto = false;               // a hand-pinned preset: the watchdog never climbs it
+          game.setQuality(value);
+        }
+      }
       const cam = game.cameraRig?.settings;
       if (cam && key === 'mouseSensitivity') { cam.sensitivity = value; game.cameraRig.saveSettings?.(); }
       if (cam && key === 'invertY') { cam.invertY = value; game.cameraRig.saveSettings?.(); }
@@ -2311,7 +2323,11 @@ export default function createHud(game) {
         if (settings.muted !== !!muted) { settings.muted = !!muted; saveSettings(settings); }
         if (game.state === 'play') toast(muted ? (touch ? tr('Sound off') : tr('Sound off  ·  M to unmute')) : tr('Sound on'));
       });
-      ev.on('quality', (q) => { if (q?.name && settings.quality !== q.name) { settings.quality = q.name; saveSettings(settings); } });
+      ev.on('quality', (q) => {
+        // Auto mode: the running preset name follows the engine — do not overwrite the player's
+        // 'auto' pick in the settings row (and so not in the mirror either), or Auto would undo itself.
+        if (q?.name && settings.quality !== q.name && settings.quality !== 'auto') { settings.quality = q.name; saveSettings(settings); }
+      });
       // camera owns sensitivity / invert: adopt its persisted values as the truth
       const cam = game.cameraRig?.settings;
       if (cam) {

@@ -14,7 +14,11 @@ export class Game {
     this.canvas = canvas;
     this.events = new Events();
     this.debugMode = params.has('debug');
-    this.quality = pickQuality(params.get('quality'));
+    const picked = pickQuality(params.get('quality'));
+    this.quality = picked;
+    // Who owns the preset: a URL pin / saved pick belongs to the player (the watchdog never climbs
+    // it), an 'auto' resolution belongs to core/perf.js (device tier + runtime knobs).
+    this.perfAuto = !!picked.auto;
 
     this.renderer = new THREE.WebGLRenderer({
       canvas, antialias: false, alpha: false, stencil: false,
@@ -54,6 +58,23 @@ export class Game {
     window.addEventListener('resize', this.resize);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.state === 'play') this.setState('paused');
+    });
+    // WebGL context loss (driver reset, GPU hang, memory pressure): park the game, let the browser
+    // restore, then resync every GPU-side cache through a full quality re-apply. Reload only if the
+    // context never comes back — once, so a wedged driver cannot loop-reload the page.
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this._ctxLost = true;
+      if (this.state === 'play') this.setState('paused');
+      this.events.emit('context-lost', {});
+    });
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      if (!this._ctxLost) return;
+      this._ctxLost = false;
+      this.renderer.shadowMap.needsUpdate = true;
+      for (const s of this.systems) s.onContextRestored?.();
+      this.setQuality(this.quality.name);          // realloc render targets + re-derive dependents
+      this.events.emit('context-restored', {});
     });
     this.resize();
   }
@@ -142,6 +163,7 @@ export class Game {
     // Input edges (pressed/released) live for exactly one render frame: read them in update(), not fixedUpdate().
     this.input?.endFrame();
 
+    if (this._ctxLost) return;                     // context lost: nothing to draw until the restore
     this.renderer.info.reset();
     if (this.pipeline) this.pipeline.render(simDt, realDt, this);
     else this.renderer.render(this.scene, this.camera);
