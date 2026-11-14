@@ -8,7 +8,10 @@
 <title>Skyfire — Riders of the Cloud Sea</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./styles.css">
-<script>globalThis.SKYFIRE_PARAMS = "touch=1&langs=en";</script>
+<!-- Host-provided parameters only (perf 11.26): the touch UI and the language auto-detect on
+     Playgama (controls 'auto' → coarse pointer, i18n 'auto' → browser/bridge language); launchers
+     that want a forced layout pass ?touch=1 in the URL instead of baking it into the page. -->
+<script>globalThis.SKYFIRE_PARAMS = "";</script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
