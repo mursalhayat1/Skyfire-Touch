@@ -762,6 +762,7 @@ export default function createAudio(game) {
     ctx: null, unlocked: false,
     stats: { played: {}, loops: {} },     // counters for tests / the debug overlay
     muted: !!getSettings().muted,
+    platformMuted: false,                 // (bridge 11.26) platform AUDIO_STATE_CHANGED — survives settings events
 
     play(name, opts = {}) {
       const fn = SOUNDS[name] || MOVE_SOUNDS[name];
@@ -840,15 +841,22 @@ export default function createAudio(game) {
     },
     get musicMode() { return music ? music.mode : null; },
 
-    setMuted(v) {
+    setMuted(v, source = 'user') {
       audio.muted = !!v;
       if (ctx) applyVolumes();
       if (audio.muted) { for (const b of breathLoops.values()) b.h.stop(); breathLoops.clear(); }
-      game.events.emit('mute', { muted: audio.muted });
+      game.events.emit('mute', { muted: audio.muted, source });   // (bridge 11.26) 'platform' mutes are not a user preference
+    },
+
+    // (bridge 11.26) the platform's AUDIO_STATE_CHANGED: mute stays across settings changes and
+    // the user's own mute preference returns when the platform re-enables audio.
+    setPlatformMuted(v) {
+      audio.platformMuted = !!v;
+      audio.setMuted(!!getSettings().muted || audio.platformMuted, 'platform');
     },
 
     update(dt, realDt) {
-      if (game.input?.pressed('KeyM')) audio.setMuted(!audio.muted);
+      if (game.input?.pressed('KeyM')) audio.setMuted(audio.platformMuted ? true : !audio.muted);
       if (!ctx) return;
       try { frame(dt, realDt); } catch (e) { if (!audio._warned) { audio._warned = true; console.warn('[audio] frame failed', e); } }
     },
@@ -921,7 +929,7 @@ export default function createAudio(game) {
     if (ctx) applyVolumes();
     autoMusic();
   });
-  game.events.on('settings', () => { audio.muted = !!getSettings().muted; applyVolumes(); });
+  game.events.on('settings', () => { audio.muted = !!getSettings().muted || !!audio.platformMuted; applyVolumes(); });
 
   // ---------- world events ----------
   const posOf = (a) => a?.mouth || a?.pos || a?.actor?.pos || a?.root?.position || null;

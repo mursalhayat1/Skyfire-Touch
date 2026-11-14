@@ -1,0 +1,9 @@
+{
+  "advertisement": {
+    "minimumDelayBetweenInterstitial": 60,
+    "interstitial": {
+      "disable": false,
+      "placements": [{ "id": "run_end" }]
+    }
+  }
+}

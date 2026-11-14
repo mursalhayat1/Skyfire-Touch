@@ -691,7 +691,10 @@ export default function createHud(game) {
   }
   function reload(autostartMode) {
     if (autostartMode) setSessionFlag('autostart', autostartMode);
-    location.reload();
+    // (bridge 11.26) the page transition is the game's natural ad break; the reload always
+    // happens — advertising availability never blocks it (game.bridgeAd is installed by main.js).
+    if (game.bridgeAd) game.bridgeAd(() => location.reload());
+    else location.reload();
   }
 
   // ------------------------------------------------------------------------------------------------ panels & nav
@@ -2318,9 +2321,11 @@ export default function createHud(game) {
         survRun.end = e && typeof e === 'object' ? e : null;
         try { saveSurvivalBest({ wave: num(e?.wave, 0), time: num(e?.time, 0), score: num(e?.score, 0) }); } catch { /* optional */ }
       });
-      ev.on('mute', ({ muted } = {}) => {
+      ev.on('mute', ({ muted, source } = {}) => {
         muteEl.classList.toggle('on', !!muted);
-        if (settings.muted !== !!muted) { settings.muted = !!muted; saveSettings(settings); }
+        // (bridge 11.26) a platform mute (ad / platform audio off) is not a user preference — the
+        // user's own M toggle still persists.
+        if (source !== 'platform' && settings.muted !== !!muted) { settings.muted = !!muted; saveSettings(settings); }
         if (game.state === 'play') toast(muted ? (touch ? tr('Sound off') : tr('Sound off  ·  M to unmute')) : tr('Sound on'));
       });
       ev.on('quality', (q) => {

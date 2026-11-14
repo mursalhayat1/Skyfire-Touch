@@ -42,6 +42,11 @@ export const CHOICES = {
 
 const KEY = 'skyfire.settings';
 
+/** Installed by the boot (src/main.js): settings also go to the platform's cloud storage (Playgama
+ * moderation requires cloud saves; the local copy stays the immediate fallback). Fire-and-forget. */
+let cloudSaveHook = null;
+export function setCloudSaveHook(fn) { cloudSaveHook = typeof fn === 'function' ? fn : null; }
+
 export function loadSettings(qualityName) {
   const s = { ...DEFAULTS };
   try {
@@ -66,10 +71,13 @@ export function minimalHud(s, touch) {
 }
 
 export function saveSettings(s) {
+  let raw = '';
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    raw = JSON.stringify(s);
+    localStorage.setItem(KEY, raw);
     localStorage.setItem('skyfire.quality', s.quality);
   } catch { /* ignore */ }
+  if (raw && cloudSaveHook) { try { cloudSaveHook(KEY, raw); } catch { /* cloud is best-effort */ } }
 }
 
 // One-shot flags that survive a reload (Retry / Face the Titan after a reload).

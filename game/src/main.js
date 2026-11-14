@@ -5,6 +5,8 @@ import { Game } from './core/game.js';
 import { createInput } from './core/input.js';
 import { setAutoQualityResolver } from './core/quality.js';
 import { detectDeviceTier } from './core/perf.js';
+import { BridgeCore, SETTINGS_KEY } from './core/bridge.js';
+import { setCloudSaveHook } from './ui/settings.js';
 import { SYSTEMS } from './systems.js';
 import { tr, lang, onLang } from './ui/i18n.js';
 
@@ -62,8 +64,45 @@ async function boot() {
     bootNote.textContent = tr('This game needs WebGL 2. Please open it in a recent version of Chrome, Edge, Safari or Firefox.');
     return;
   }
+
+  // Playgama Bridge (v2, perf 11.26): initialize per the wiki before anything else, then restore
+  // the platform's cloud copy of the settings before the Game reads the local mirror. The SDK is
+  // absent on plain hosts (mock platform) and possibly unreachable offline — a stalled init may
+  // not delay the first playable frame, so it races a 5 s fallback into degraded mode.
+  const bridge = new BridgeCore();
+  window.__skyfireBridge = bridge;       // test handle
+  const bridgeStalled = (ms) => new Promise((r) => setTimeout(() => r(false), ms));
+  await Promise.race([bridge.init(), bridgeStalled(5000)]);
+  try {
+    const [cloudRaw] = (await bridge.storageGet([SETTINGS_KEY])) || [];
+    const adopt = BridgeCore.adoptSettings(localStorage.getItem(SETTINGS_KEY), cloudRaw);
+    if (adopt) {
+      localStorage.setItem(SETTINGS_KEY, adopt);
+      try { localStorage.setItem('skyfire.quality', String(JSON.parse(adopt)?.quality ?? '')); } catch { /* mirror is best-effort */ }
+    }
+  } catch { /* storage blocked: local settings only */ }
+  setCloudSaveHook((k, v) => { bridge.storageSet([k], [v]); });   // write-behind; never awaited
+
   const game = new Game(canvas, params);
   window.__skyfire = game;              // read-only handle for tests and the debug overlay
+
+  // Bridge event wiring: pause (ads AND tab switches raise the same event) and the platform mute.
+  let bridgePaused = false;
+  bridge.onPause = (paused) => {
+    const act = BridgeCore.pauseAction(paused, game.state, bridgePaused);
+    if (act === 'pause') { bridgePaused = true; game.setState('paused'); }
+    else if (act === 'resume') { bridgePaused = false; game.setState('play'); }
+  };
+  bridge.onAudio = (enabled) => {
+    try {
+      const a = game.audio;
+      if (a?.setPlatformMuted) a.setPlatformMuted(!enabled);
+      else a?.setMuted?.(!enabled || !!game.hud?.settings?.muted);
+    } catch { /* audio may not exist yet */ }
+  };
+  // The results/pause page transition (Retry / Quit) is the game's natural interstitial break.
+  game.bridgeAd = (then) => bridge.beforePageTransition('run_end', then);
+
   game.add(createInput(game), 0);
   game.events.on('system:error', ({ name, error }) => showError(`${name}: ${error?.message || error}`));
 
@@ -98,6 +137,7 @@ async function boot() {
   }
 
   await game.init((p, name) => {
+    bridge.progress(p * 100);            // platform loading progress (no-op without the SDK)
     bootFill.style.width = Math.round(p * 100) + '%';
     bootNote.textContent = bootStep(name);
   });
@@ -106,6 +146,7 @@ async function boot() {
   document.getElementById('boot').classList.add('hidden');
   game.setState(sandbox ? 'play' : 'title');
   game.start();
+  bridge.gameReady();                    // first interactive frame (once)
 }
 
 boot().catch((e) => {
