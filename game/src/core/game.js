@@ -56,6 +56,13 @@ export class Game {
 
     this.resize = this.resize.bind(this);
     window.addEventListener('resize', this.resize);
+    // Mobile (perf 11.26): iOS Safari shows/hides the URL bar (visualViewport size changes, window resize may not
+    // fire) and some Android WebViews fire orientationchange without a resize. Both land in the same resize().
+    if (window.visualViewport) {
+      visualViewport.addEventListener('resize', this.resize);
+      this._vvHooked = true;              // test hook: asserts the mobile viewport paths are wired
+    }
+    window.addEventListener('orientationchange', this.resize);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.state === 'play') this.setState('paused');
     });

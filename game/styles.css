@@ -37,7 +37,10 @@
   --f-manga: Impact, "Arial Black", "Arial Narrow", sans-serif;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1f3f; color: var(--ink);
+/* Mobile containment (perf 11.26): overscroll-behavior kills iOS rubber-banding / pull-to-refresh around the
+   fixed #app; the fixed body keeps Safari's URL-bar scroll from nudging the layout during play. */
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; position: fixed; width: 100%;
+  background: #0d1f3f; color: var(--ink);
   font-family: var(--f-ui); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 #app { position: fixed; inset: 0; overflow: hidden; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
