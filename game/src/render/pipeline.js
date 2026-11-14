@@ -452,7 +452,12 @@ export default function createPipeline(game) {
     const rs = clamp(game.quality?.renderScale ?? 1, 0.25, 2);
     const w = Math.max(1, Math.round(s.pw * rs)), h = Math.max(1, Math.round(s.ph * rs));
     let n = settings.msaa;
-    if (n === null || !Number.isFinite(n)) n = game.quality?.name === 'low' ? 2 : ((s.dpr || 1) * rs >= 1.75 ? 2 : 4);
+    // perf fix 11.26: MSAA 4 only pays when the internal buffer is reasonably sized; deep-resolution-scaled
+    // presets (ultralow, the watchdog's 0.55/0.35 scales) run 2× — 4× on a small buffer costs more than it buys.
+    if (n === null || !Number.isFinite(n)) {
+      const dens = (s.dpr || 1) * rs;                       // internal pixel density the MSAA multiplies
+      n = game.quality?.name === 'ultralow' || game.quality?.name === 'low' ? 2 : (dens >= 1.75 || dens < 0.9 ? 2 : 4);
+    }
     n = Math.min(n, renderer.capabilities.maxSamples || 4);
     return { w, h, n };
   }
@@ -567,22 +572,31 @@ export default function createPipeline(game) {
   let warnedClouds = false, warnedRender = false, frame = 0;
   const _v = new THREE.Vector3(), _fwd = new THREE.Vector3();
 
-  /** Move VFX-looking transparent objects to the FX layer; returns how many FX objects are visible. */
+  /** Move VFX-looking transparent objects to the FX layer; returns how many FX objects are visible.
+   *  (perf fix 11.26: cached — the scene walk repeats every 3rd frame while FX are on screen, every 2nd while
+   *  none are cached so a new effect is at most one-two frames late; late spawns draw briefly on the main layer,
+   *  which is visually identical for these additive effects.) */
+  let fxCount = 0, fxCountFrame = -99;
   function tagFx() {
-    let n = 0;
-    scene.traverseVisible((o) => {
-      if (!o.material || o === fsMesh) return;
-      if (o.layers.isEnabled(FX_LAYER)) { n++; return; }
-      if (o.userData._fxChecked || o.userData.beforeClouds) return;
-      o.userData._fxChecked = true;
-      const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (m && m.transparent && m.depthWrite === false &&
-          (m.blending === THREE.AdditiveBlending || m.blending === THREE.CustomBlending || m.userData?.fx)) {
-        o.layers.set(FX_LAYER);
-        n++;
-      }
-    });
-    return n;
+    const due = fxCount > 0 ? frame - fxCountFrame >= 3 : frame - fxCountFrame >= 2;
+    if (due) {
+      fxCountFrame = frame;
+      let n = 0;
+      scene.traverseVisible((o) => {
+        if (!o.material || o === fsMesh) return;
+        if (o.layers.isEnabled(FX_LAYER)) { n++; return; }
+        if (o.userData._fxChecked || o.userData.beforeClouds) return;
+        o.userData._fxChecked = true;
+        const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (m && m.transparent && m.depthWrite === false &&
+            (m.blending === THREE.AdditiveBlending || m.blending === THREE.CustomBlending || m.userData?.fx)) {
+          o.layers.set(FX_LAYER);
+          n++;
+        }
+      });
+      fxCount = n;
+    }
+    return fxCount;
   }
 
   const _sun = { uv: new THREE.Vector2(), facing: 0 };

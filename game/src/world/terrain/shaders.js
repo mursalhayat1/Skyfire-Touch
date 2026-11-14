@@ -24,19 +24,29 @@ uniform vec3 uFarSea;          // far sea colour before the haze (linear)
 // the sky dome's colour in direction d (sky.js without the cirrus, which starts 1.1° up, and the sun disc)
 vec3 worldDomeSky(vec3 d) { return mix(atmoMistIn(d), atmoSky(d), atmoMistSkyT(cameraPosition, d)); }
 vec3 worldFarColor(vec3 rd) {
-  if (rd.y >= 0.0) return worldDomeSky(rd);
-  float t = min(max(cameraPosition.y - uHorizon.z, 1.0) / max(-rd.y, 1e-5), 2.0e7);
+  // (warning fix 11.26: single return — ANGLE/D3D11 warned "use of potentially uninitialized variable
+  // (f_worldFarColor)" for the early-return form above the horizon (the out-temp could be read before
+  // assignment in its translation), and Playgama forbids WebGL warnings. Branchless with the same result:
+  // step(0.0, rd.y) is 1 exactly when rd.y >= 0.0. worldFarFade below already evaluates the below-horizon
+  // path for every fragment (mix() evaluates both sides), so the branchless form costs nothing extra.)
+  float up = step(0.0, rd.y);
+  float t = min(max(cameraPosition.y - uHorizon.z, 1.0) / max(abs(rd.y), 1e-5), 2.0e7);
   vec3 P = cameraPosition + rd * t;
   float sea = smoothstep(0.85, 1.0, textureLod(tFlowOut, worldUvOut(P.xz), 0.0).b);   // clamp-to-edge: the border type
   vec3 g = atmoApply(mix(uFarLand, uFarSea, sea), P);
   vec3 d0 = normalize(vec3(rd.x, 0.0, rd.z) + vec3(0.0, 1e-4, 0.0));                    // the sky just above the horizon
-  return mix(worldDomeSky(d0), g, smoothstep(0.0, uHorizon.w, -rd.y));
+  vec3 low = mix(worldDomeSky(d0), g, smoothstep(0.0, uHorizon.w, -rd.y));
+  return mix(low, worldDomeSky(rd), up);
 }
 vec3 worldFarFade(vec3 col, vec3 p) {
   vec3 rd = p - cameraPosition;
   float dist = length(rd);
   float k = smoothstep(uHorizon.x, uHorizon.y, dist);
-  return k > 0.0 ? mix(col, worldFarColor(rd / max(dist, 1e-3)), k) : col;
+  // (perf fix 11.26: the call is unconditional — ANGLE/D3D11 warned "use of potentially uninitialized variable
+  // (f_worldFarColor)" for the ternary form, and Playgama forbids WebGL warnings. mix() with k = 0 returns col,
+  // so the result is identical; the extra cost is one horizon colour for near fragments, ~nothing next to the
+  // rest of the terrain / sea shader.)
+  return mix(col, worldFarColor(rd / max(dist, 1e-3)), k);
 }
 `;
 

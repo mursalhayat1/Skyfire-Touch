@@ -182,6 +182,9 @@ export default function createSky(game) {
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.025;
   sun.shadow.radius = 1.6;
+  sun.shadow.autoUpdate = false;                         // perf fix 11.26: amortised with the refit (see beforeRender)
+  sun.shadow.needsUpdate = true;
+  let nearDueNow = true;                                 // one render right away (and after every quality switch)
   const farSize = Math.min(2048, q.shadowSize || 2048);
   sunFar.shadow.mapSize.set(farSize, farSize);
   sunFar.shadow.bias = -0.0005;
@@ -198,6 +201,7 @@ export default function createSky(game) {
       if (l.shadow.mapSize.x !== size) { l.shadow.mapSize.set(size, size); l.shadow.map?.dispose(); l.shadow.map = null; }
     }
     sunFar.shadow.needsUpdate = true;                    // re-render the far cascade on the very next frame
+    nearDueNow = true;                                   // (perf fix 11.26) and the near cascade right away too
   });
 
   // --- dome -----------------------------------------------------------------------------------------------
@@ -274,7 +278,16 @@ export default function createSky(game) {
       frame++;
       const sd = game.atmo?.sunDir || _up.set(0, 1, 0);
       if (!shadowsOn) return;
-      fitCascade(sun, focusPoint(_focus), nearHalf.value, sd, 90);
+      // perf fix 11.26: the near cascade is amortised — re-rendered every q.shadowRefresh-th frame (1 = every
+      // frame, as before). The refit rides on the same cadence: a refit without a re-render would sample the old
+      // map with fresh matrices and the shadows would swim. It always renders before the map exists and right
+      // after a quality switch (nearDueNow), so the first shadowed frame is never stale.
+      const refresh = Math.max(1, Math.round(game.quality?.shadowRefresh ?? 1));
+      if (nearDueNow || frame % refresh === 0 || !sun.shadow.map) {
+        nearDueNow = false;
+        fitCascade(sun, focusPoint(_focus), nearHalf.value, sd, 90);
+        sun.shadow.needsUpdate = true;
+      }
       // Amortised every 2nd frame — but never draw a frame whose far cascade has no map yet (after Low -> a preset
       // with shadows the new shadow programs would sample an unbound depth texture: GL_INVALID_OPERATION).
       const farDue = frame % 2 === 0 || !sunFar.shadow.map;

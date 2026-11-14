@@ -3,27 +3,27 @@
 // pass reduced or off (see core/perf.js, which also trims these knobs at runtime under 'auto').
 export const QUALITY = {
   ultralow: {
-    maxDpr: 1, renderScale: 0.55, shadows: 0, shadowSize: 512, reflection: 0,
+    maxDpr: 1, renderScale: 0.55, shadows: 0, shadowSize: 512, reflection: 0, shadowRefresh: 3,
     cloudScale: 0.16, cloudSteps: 36, cloudLightSteps: 3,
     godrays: false, bloom: false, ao: false, vegetation: 0.18, terrainLod: 0.5, particles: 0.25, outlines: false,
   },
   low: {
-    maxDpr: 1, renderScale: 0.75, shadows: 0, shadowSize: 1024, reflection: 0.3,
+    maxDpr: 1, renderScale: 0.75, shadows: 0, shadowSize: 1024, reflection: 0.3, shadowRefresh: 3,
     cloudScale: 0.25, cloudSteps: 48, cloudLightSteps: 4,
     godrays: false, bloom: true, ao: false, vegetation: 0.35, terrainLod: 0.6, particles: 0.5, outlines: true,
   },
   medium: {
-    maxDpr: 1.5, renderScale: 1, shadows: 1, shadowSize: 2048, reflection: 0.4,
+    maxDpr: 1.5, renderScale: 1, shadows: 1, shadowSize: 2048, reflection: 0.4, shadowRefresh: 2,
     cloudScale: 0.33, cloudSteps: 64, cloudLightSteps: 5,
     godrays: true, bloom: true, ao: false, vegetation: 0.6, terrainLod: 0.8, particles: 0.75, outlines: true,
   },
   high: {
-    maxDpr: 2, renderScale: 1, shadows: 1, shadowSize: 2048, reflection: 0.5,
+    maxDpr: 2, renderScale: 1, shadows: 1, shadowSize: 2048, reflection: 0.5, shadowRefresh: 1,
     cloudScale: 0.5, cloudSteps: 80, cloudLightSteps: 6,
     godrays: true, bloom: true, ao: true, vegetation: 1, terrainLod: 1, particles: 1, outlines: true,
   },
   ultra: {
-    maxDpr: 2, renderScale: 1, shadows: 2, shadowSize: 4096, reflection: 0.6,
+    maxDpr: 2, renderScale: 1, shadows: 2, shadowSize: 4096, reflection: 0.6, shadowRefresh: 1,
     cloudScale: 0.5, cloudSteps: 128, cloudLightSteps: 8,
     godrays: true, bloom: true, ao: true, vegetation: 1.4, terrainLod: 1.3, particles: 1.25, outlines: true,
   },

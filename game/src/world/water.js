@@ -373,6 +373,7 @@ const NO_SHADOW = /* glsl */`float cloudShadow(vec3 p) { return 1.0; }`;
 // near plane on the water (Lengyel), renders the scene without the water into a half-resolution HDR target + depth.
 // The target is mipmapped: far reflections blur a little. It runs as a late system (order 98.5): after the camera rig
 // (80) and the terrain LOD selection (98, which the mirror reuses), before the pipeline draws the frame.
+const REFLECT_EVERY = { ultralow: 2, low: 2, medium: 2 };   // frames between mirror renders, per preset (perf fix 11.26: live-read)
 function createReflection(game, water) {
   const q = game.quality || {};
   const scale = { low: 0.3, medium: 0.4, high: 0.5, ultra: 0.6 }[q.name] ?? 0.5;
@@ -431,6 +432,13 @@ function createReflection(game, water) {
   function render(realDt) {
     const u = water.uniforms, cam = game.camera, r = game.renderer;
     if (!u) return;
+    // perf fix 11.26: scale / enabled / every are re-read every frame — the adaptive watchdog (core/perf.js) mutates
+    // game.quality.reflection live, so a one-shot snapshot made the knob a no-op. alloc() sees the new scale and
+    // reallocates the mirror target (rare: the watchdog changes at most one knob per 8 s).
+    const rs = Math.max(0, Math.min(0.6, game.quality?.reflection ?? R.scale));
+    if (rs !== R.scale) { R.scale = rs; R.stats.w = 0; }
+    R.enabled = WAVE4 && rs > 0;
+    const every = REFLECT_EVERY[game.quality?.name] ?? 1;
     const agl = cam.position.y - (game.world.surfaceAt ? game.world.surfaceAt(cam.position.x, cam.position.z) : 0);
     // near style follows the camera's height above the ground / water (full below ~450 m, gone by ~1 km)
     R.near += ((WAVE4 ? 1 - smoothstep(450, 1000, agl) : 0) - R.near) * damp(3, realDt || 0.016);
@@ -447,7 +455,7 @@ function createReflection(game, water) {
     R.weight += (want - R.weight) * damp(want > R.weight ? 6 : 3, realDt || 0.016);
     if (R.weight < 0.01 || above <= 0.8) { R.active = false; u.uRefl.value.x = 0; R.stats.skipped = want ? 'fade' : 'no water in view'; return; }
     alloc();
-    if (R.active && R.every > 1 && (tick++ % R.every) !== 0) { u.uRefl.value.x = R.weight; return; }
+    if (R.active && every > 1 && (tick++ % every) !== 0) { u.uRefl.value.x = R.weight; return; }
     const t0 = performance.now();
     try {
       // virtual camera: mirror position, look target and up about the plane
