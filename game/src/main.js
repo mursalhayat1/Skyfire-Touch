@@ -60,15 +60,12 @@ function showError(msg) {
 }
 
 async function boot() {
-  if (!canvas.getContext('webgl2')) {
-    bootNote.textContent = tr('This game needs WebGL 2. Please open it in a recent version of Chrome, Edge, Safari or Firefox.');
-    return;
-  }
-
-  // Playgama Bridge (v2, perf 11.26): initialize per the wiki before anything else, then restore
-  // the platform's cloud copy of the settings before the Game reads the local mirror. The SDK is
-  // absent on plain hosts (mock platform) and possibly unreachable offline — a stalled init may
-  // not delay the first playable frame, so it races a 5 s fallback into degraded mode.
+  // Playgama Bridge (v2, perf 11.26): initialize per the wiki before anything else — including the
+  // WebGL2 gate: the platform's build check runs the archive on a harness that may have no WebGL2,
+  // and a game that returns before bridge.initialize() fails the check (BRIDGE_NOT_INITIALIZED).
+  // Then restore the platform's cloud copy of the settings before the Game reads the local mirror.
+  // The SDK is absent on plain hosts (mock platform) and possibly unreachable offline — a stalled
+  // init may not delay the first playable frame, so it races a 5 s fallback into degraded mode.
   const bridge = new BridgeCore();
   window.__skyfireBridge = bridge;       // test handle
   const bridgeStalled = (ms) => new Promise((r) => setTimeout(() => r(false), ms));
@@ -82,6 +79,13 @@ async function boot() {
     }
   } catch { /* storage blocked: local settings only */ }
   setCloudSaveHook((k, v) => { bridge.storageSet([k], [v]); });   // write-behind; never awaited
+
+  if (!canvas.getContext('webgl2')) {
+    bootNote.textContent = tr('This game needs WebGL 2. Please open it in a recent version of Chrome, Edge, Safari or Firefox.');
+    bridge.progress(100);              // the page is interactive from here: the compat note is the screen
+    bridge.gameReady();
+    return;
+  }
 
   const game = new Game(canvas, params);
   window.__skyfire = game;              // read-only handle for tests and the debug overlay
