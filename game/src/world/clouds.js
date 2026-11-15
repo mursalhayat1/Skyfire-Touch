@@ -472,7 +472,7 @@ export default function createClouds(game) {
 
   // GPU timer (EXT_disjoint_timer_query_webgl2) when the browser exposes it.
   const gl = renderer.getContext();
-  const timerExt = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  let timerExt = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const queries = [];
   const stats = { w: 0, h: 0, scale: 0, steps: 0, lightSteps: 0, gpuMs: null, timer: !!timerExt, bakeMs: 0 };
   const gpuSamples = [];
@@ -512,6 +512,15 @@ export default function createClouds(game) {
     name: 'clouds',
     params, layout, stats, weather: wx,
     shadow,
+    /** A restored GL context keeps none of the old query objects: they never report available, so
+     *  pollQueries() would spin on the dead head every frame (browser warning spam, gpuMs frozen). */
+    onContextRestored() {
+      queries.length = 0;
+      gpuSamples.length = 0;
+      stats.gpuMs = null;
+      timerExt = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+      stats.timer = !!timerExt;
+    },
     /** Read-only [{ x, z, base, top, radius, far, anvil, lean: { x, z } }] — every cumulus column (near + far ring). */
     towers: towerList,
     /** Same function as game.world.wind; windParams = live tuning (gains in m/s, enabled). */
