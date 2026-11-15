@@ -67,6 +67,7 @@
 import * as THREE from 'three';
 import { rng } from './core/util.js';
 import { tr, trn, onLang } from './ui/i18n.js';
+import { storeGet, storeSet } from './core/store.js';
 
 export const PHASES = ['intro', 'riders1', 'riders2', 'riders3', 'titan-rise', 'titan', 'titan-enraged', 'victory', 'defeat', 'survival'];
 // Wave 4: a defeat in the titan fight retries at the titan itself (no second rise cinematic), with the titan's HP
@@ -983,7 +984,7 @@ export default function createDirector(game) {
     survivalBest() { return bestCache ? { ...bestCache } : null; },
     loadSurvivalBest() {
       try {
-        const raw = localStorage.getItem(SURVIVAL.storageKey);
+        const raw = storeGet(SURVIVAL.storageKey);
         if (!raw) return null;
         const o = JSON.parse(raw);
         if (!o || typeof o !== 'object') return null;
@@ -997,7 +998,7 @@ export default function createDirector(game) {
       const newBest = { score: run.score > prev.score, time: run.time > prev.time, wave: run.wave > prev.wave, kills: run.kills > prev.kills };
       const best = { score: Math.max(prev.score, run.score), time: Math.max(prev.time, run.time), wave: Math.max(prev.wave, run.wave), kills: Math.max(prev.kills, run.kills) };
       bestCache = best;
-      try { localStorage.setItem(SURVIVAL.storageKey, JSON.stringify({ ...best, at: new Date().toISOString() })); } catch { /* private mode */ }
+      try { storeSet(SURVIVAL.storageKey, JSON.stringify({ ...best, at: new Date().toISOString() })); } catch { /* private mode */ }
       return { best: { ...best }, newBest, prev };
     },
     /** The enemies' knobs for survival wave `w` (survivalWave(n)): caps, tokens, aggression floor, potshot limiter. */

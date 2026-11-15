@@ -33,6 +33,7 @@ import { Tips } from './tips.js';
 import { LevelHud, readProgress, levelSummary } from './levels.js';
 import { rankRun, reachedLabel, PHASE_LABEL, DEFEAT_CAP } from './rank.js';
 import { clamp } from '../core/util.js';
+import { storeGet, storeSet } from '../core/store.js';
 
 // Languages (29.09, the user: "a language choice on the menu screen: Russian and English"): every word this file writes
 // goes through tr() (Russian texts: src/ui/i18n/ru-hud.js), the texts other systems hand over (objectives, warnings,
@@ -628,7 +629,7 @@ export default function createHud(game) {
     try { list.push(typeof d?.survivalBest === 'function' ? d.survivalBest() : d?.survivalBest); } catch { /* optional */ }
     try { const S = d?.survival; if (S && typeof S === 'object') list.push(S.best && typeof S.best === 'object' ? S.best : { score: S.best, time: S.bestTime, wave: S.bestWave }); } catch { /* optional */ }
     for (const k of SURVIVAL_STORE_KEYS) {
-      try { const raw = localStorage.getItem(k); if (raw) list.push(JSON.parse(raw)); } catch { /* blocked / not JSON */ }
+      try { const raw = storeGet(k); if (raw) list.push(JSON.parse(raw)); } catch { /* blocked / not JSON */ }
     }
     return mergeBest(...list);
   }
@@ -639,7 +640,7 @@ export default function createHud(game) {
     if (typeof d?.survivalBest === 'function' || d?.survival?.debugStart || (d?.survival?.startWave ?? 1) > 1) return;
     const best = mergeBest(readSurvivalBest(), run);
     if (!best) return;
-    try { localStorage.setItem(SURVIVAL_BEST_KEY, JSON.stringify(best)); } catch { /* private mode */ }
+    try { storeSet(SURVIVAL_BEST_KEY, JSON.stringify(best)); } catch { /* private mode */ }
   }
   /** director.survival → the panel's numbers (null outside a survival run). */
   function readSurvival(ph) {
@@ -786,11 +787,11 @@ export default function createHud(game) {
       if (st === 'photo') { photoEl.classList.toggle('on'); return; }
     }
     if (menuUp) {
-      if (e.code === 'Escape' && nowReal() - stateChangedAt < 0.35) return;   // the Esc that just paused (pointer lock)
+      if (e.code === 'Backspace' && nowReal() - stateChangedAt < 0.35) return;   // the pause key that just paused (Esc removed: Playgama 1.5.2)
       if (nav.key(e)) e.preventDefault();
       return;
     }
-    if (e.code === 'Escape' && st === 'play' && nowReal() - stateChangedAt > 0.35) { pauseGame(); e.preventDefault(); }
+    if (e.code === 'Backspace' && st === 'play' && nowReal() - stateChangedAt > 0.35) { pauseGame(); e.preventDefault(); }
   }
 
   // ------------------------------------------------------------------------------------------------ public widgets

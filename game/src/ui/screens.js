@@ -85,7 +85,7 @@ export class Nav {
       if (!native) (it?.activate || (() => it?.el.click?.()))();
       return !native;
     }
-    if (k === 'Escape' || k === 'Backspace') { if (this.onBack) { this.onBack(); return true; } }
+    if (k === 'Backspace') { if (this.onBack) { this.onBack(); return true; } }   // no Esc: Playgama 1.5.2
     return false;
   }
 }

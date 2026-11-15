@@ -6,9 +6,9 @@ import { createInput } from './core/input.js';
 import { setAutoQualityResolver } from './core/quality.js';
 import { detectDeviceTier } from './core/perf.js';
 import { BridgeCore, SETTINGS_KEY } from './core/bridge.js';
-import { setCloudSaveHook } from './ui/settings.js';
+import { storeGet, storeGetJson, storeSet, seedCache, setCloudStore, legacyLocalGet } from './core/store.js';
 import { SYSTEMS } from './systems.js';
-import { tr, lang, onLang } from './ui/i18n.js';
+import { tr, lang, onLang, setLangAuto } from './ui/i18n.js';
 
 // Quality 'auto' (the default): resolve the boot preset from the device tier (core/perf.js).
 setAutoQualityResolver(() => detectDeviceTier().preset);
@@ -43,7 +43,7 @@ const bootStep = (name) => (BOOT_STEP[name] ? BOOT_STEP[name]() : lang() === 'en
   }
   for (const el of [sub, bootNote]) if (el) el.style.visibility = '';
 }
-const setTitle = () => { document.title = 'Skyfire — ' + tr('Riders of the Cloud Sea'); };
+const setTitle = () => { document.title = 'Skyfire: ' + tr('Riders of the Cloud Sea'); };
 setTitle();
 onLang(setTitle);
 
@@ -70,15 +70,31 @@ async function boot() {
   window.__skyfireBridge = bridge;       // test handle
   const bridgeStalled = (ms) => new Promise((r) => setTimeout(() => r(false), ms));
   await Promise.race([bridge.init(), bridgeStalled(5000)]);
-  try {
-    const [cloudRaw] = (await bridge.storageGet([SETTINGS_KEY])) || [];
-    const adopt = BridgeCore.adoptSettings(localStorage.getItem(SETTINGS_KEY), cloudRaw);
-    if (adopt) {
-      localStorage.setItem(SETTINGS_KEY, adopt);
-      try { localStorage.setItem('skyfire.quality', String(JSON.parse(adopt)?.quality ?? '')); } catch { /* mirror is best-effort */ }
+  // Storage (perf 11.26, Playgama 3.2.1): every persisted key routes through src/core/store.js —
+  // cloud storage on a platform, localStorage only when cloud storage is unavailable. The legacy
+  // local copies fill the keys the cloud doesn't have yet (one-time migration; the write below
+  // sends them to the cloud) and 'skyfire.settings' additionally compares saved copies.
+  const STORE_KEYS = [SETTINGS_KEY, 'skyfire.camera', 'skyfire.survival.best', 'skyfire.survival.hud', 'skyfire.tips'];
+  let cloudValues = [];
+  try { cloudValues = (await bridge.storageGet(STORE_KEYS)) || []; } catch { /* storage blocked: local only */ }
+  seedCache(STORE_KEYS.map((k, i) => [k, cloudValues[i] ?? null]));
+  setCloudStore((k, v) => { bridge.storageSet([k], [v]); });   // write-behind; never awaited
+  for (let i = 0; i < STORE_KEYS.length; i++) {
+    const k = STORE_KEYS[i];
+    const localRaw = legacyLocalGet(k);      // the older local copy (read-only legacy access)
+    let out = storeGet(k);                   // the cloud-backed cache value (string) or null
+    if (out == null) out = localRaw;         // cloud empty → adopt the local copy (migrates it)
+    else if (k === SETTINGS_KEY) {
+      const adopted = BridgeCore.adoptSettings(localRaw, out);
+      if (adopted) out = adopted;            // cloud wins when the copies differ
     }
-  } catch { /* storage blocked: local settings only */ }
-  setCloudSaveHook((k, v) => { bridge.storageSet([k], [v]); });   // write-behind; never awaited
+    if (out != null) storeSet(k, String(out));   // cache + one fire-and-forget cloud write
+  }
+  const bootSettings = storeGetJson(SETTINGS_KEY, null);
+  const savedQuality = typeof bootSettings?.quality === 'string' ? bootSettings.quality : undefined;
+  // Language (Playgama 3.4.2): the player's platform language wins when their preference is auto.
+  const langPref = typeof bootSettings?.language === 'string' ? bootSettings.language : 'auto';
+  if (langPref === 'auto' && bridge.available && bridge.language) setLangAuto(bridge.language);
 
   if (!canvas.getContext('webgl2')) {
     bootNote.textContent = tr('This game needs WebGL 2. Please open it in a recent version of Chrome, Edge, Safari or Firefox.');
@@ -87,7 +103,7 @@ async function boot() {
     return;
   }
 
-  const game = new Game(canvas, params);
+  const game = new Game(canvas, params, { savedQuality });
   window.__skyfire = game;              // read-only handle for tests and the debug overlay
 
   // Bridge event wiring: pause (ads AND tab switches raise the same event) and the platform mute.

@@ -9,12 +9,12 @@ const FIXED_DT = 1 / FIXED_HZ;
 const MAX_SUBSTEPS = 10;              // spiral-of-death guard (≈ 12 fps floor before slowing time)
 
 export class Game {
-  constructor(canvas, params = new URLSearchParams(location.search)) {
+  constructor(canvas, params = new URLSearchParams(location.search), opts = {}) {
     this.params = params;
     this.canvas = canvas;
     this.events = new Events();
     this.debugMode = params.has('debug');
-    const picked = pickQuality(params.get('quality'));
+    const picked = pickQuality(params.get('quality'), opts.savedQuality);
     this.quality = picked;
     // Who owns the preset: a URL pin / saved pick belongs to the player (the watchdog never climbs
     // it), an 'auto' resolution belongs to core/perf.js (device tier + runtime knobs).

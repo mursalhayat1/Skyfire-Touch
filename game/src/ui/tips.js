@@ -31,6 +31,7 @@
 // that are words, "Right mouse" → "(other language)", are translated too). A tip on screen is written again on a language change.
 import { h } from './dom.js';
 import { tr, lang, onLang } from './i18n.js';
+import { storeGet, storeSet } from '../core/store.js';
 
 const LEARN_KEY = 'skyfire.tips';
 /** Levels and elements: the kit (ctx.kit = game.progress.element) picks a tip's variant — { parts, done, hover } under the
@@ -134,7 +135,7 @@ export const tipsBus = {
 };
 
 function loadLearned() {
-  try { const o = JSON.parse(localStorage.getItem(LEARN_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
+  try { const o = JSON.parse(storeGet(LEARN_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
 }
 
 export class Tips {
@@ -166,7 +167,7 @@ export class Tips {
   _remember(id) {
     if (!TIPS[id]?.learn || this.learned[id]) return;
     this.learned[id] = 1;
-    try { localStorage.setItem(LEARN_KEY, JSON.stringify(this.learned)); } catch { /* private mode */ }
+    try { storeSet(LEARN_KEY, JSON.stringify(this.learned)); } catch { /* private mode */ }
   }
   /** An action happened (lock / look): the tip completes, and is remembered. */
   learn(id) {

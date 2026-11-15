@@ -1,6 +1,7 @@
-// Player settings: one small JSON in localStorage (every access wrapped, private windows may throw).
-// Quality is also mirrored to 'skyfire.quality', the key core/quality.js reads at boot.
+// Player settings: one small JSON (src/core/store.js — cloud storage on a platform, localStorage as the
+// local fallback; every access wrapped, private windows may throw).
 // Consumers: game.settings (same object as game.hud.settings), and the 'settings' event { settings, key }.
+import { storeGet, storeSetJson } from '../core/store.js';
 export const DEFAULTS = {
   quality: 'auto',          // auto (device tier, core/perf.js; the watchdog owns it) | ultralow | low | medium | high | ultra -> game.setQuality()
   mouseSensitivity: 1,      // multiplier, 0.25..3 (camera/aim owner reads it)
@@ -42,15 +43,10 @@ export const CHOICES = {
 
 const KEY = 'skyfire.settings';
 
-/** Installed by the boot (src/main.js): settings also go to the platform's cloud storage (Playgama
- * moderation requires cloud saves; the local copy stays the immediate fallback). Fire-and-forget. */
-let cloudSaveHook = null;
-export function setCloudSaveHook(fn) { cloudSaveHook = typeof fn === 'function' ? fn : null; }
-
 export function loadSettings(qualityName) {
   const s = { ...DEFAULTS };
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = storeGet(KEY);              // cloud-first on a platform (src/core/store.js), local fallback
     if (raw) {
       const saved = JSON.parse(raw);
       for (const k of Object.keys(DEFAULTS)) if (typeof saved?.[k] === typeof DEFAULTS[k]) s[k] = saved[k];
@@ -71,13 +67,7 @@ export function minimalHud(s, touch) {
 }
 
 export function saveSettings(s) {
-  let raw = '';
-  try {
-    raw = JSON.stringify(s);
-    localStorage.setItem(KEY, raw);
-    localStorage.setItem('skyfire.quality', s.quality);
-  } catch { /* ignore */ }
-  if (raw && cloudSaveHook) { try { cloudSaveHook(KEY, raw); } catch { /* cloud is best-effort */ } }
+  try { storeSetJson(KEY, s); } catch { /* storage blocked: ignore */ }
 }
 
 // One-shot flags that survive a reload (Retry / Face the Titan after a reload).

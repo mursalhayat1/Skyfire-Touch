@@ -21,6 +21,7 @@ import ruCore from './i18n/ru-core.js';
 import ruMenus from './i18n/ru-menus.js';
 import ruHud from './i18n/ru-hud.js';
 import ruGame from './i18n/ru-game.js';
+import { storeGetJson } from '../core/store.js';
 
 /** A page parameter: the address first, then a host page's preset (globalThis.SKYFIRE_PARAMS, merged the same way by main.js). */
 function param(k) {
@@ -46,7 +47,7 @@ const FALLBACK = LANGS.en ? 'en' : Object.keys(LANGS)[0];
 function detect() {
   const q = param('lang');
   if (q && LANGS[q]) return q;
-  try { const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); if (s && LANGS[s.language]) return s.language; } catch { /* storage blocked */ }
+  try { const s = storeGetJson(SETTINGS_KEY, null); if (s && LANGS[s.language]) return s.language; } catch { /* storage blocked */ }
   try {
     // automated test browsers (navigator.webdriver) start in English unless ?lang= is given (this Mac's headless Chrome
     // reports ru-RU; the tests find menu items by their English text); ?autolang keeps the browser rule for testing it
@@ -116,6 +117,20 @@ export function setLang(l) {
   if (!LANGS[l] || l === cur) return false;
   cur = l;
   apply();
+  rerender();
+  return true;
+}
+/** The player's platform language (Playgama moderation 3.4.2: language comes from Bridge storage, not the browser).
+ * Same re-render as setLang but without the menu-language gate — the platform may serve a language the menu does not
+ * offer; the dictionary decides (a language we have no texts for stays English). */
+export function setLangAuto(l) {
+  if (!DICT[l] || l === cur) return false;
+  cur = l;
+  apply();
+  rerender();
+  return true;
+}
+function rerender() {
   for (const rec of [...bound]) {
     const el = rec.ref.deref();
     if (!el || !el.isConnected) { if (!el) bound.delete(rec); if (!el) continue; }
@@ -123,7 +138,6 @@ export function setLang(l) {
   }
   for (const cb of [...listeners]) { try { cb(cur); } catch (e) { console.warn('[i18n] listener', e); } }
   try { window.dispatchEvent(new CustomEvent('skyfire:lang', { detail: { lang: cur } })); } catch { /* no window */ }
-  return true;
 }
 function apply() {
   try { document.documentElement.lang = cur; } catch { /* no DOM */ }

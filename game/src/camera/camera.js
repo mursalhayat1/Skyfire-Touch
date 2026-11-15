@@ -24,6 +24,7 @@
 // The camera never throws: a failure is logged once and that frame keeps the previous camera.
 import * as THREE from 'three';
 import { clamp, damp, dampTo, lerp, smoothstep, wrapAngle, rng, closestOnSegment } from '../core/util.js';
+import { storeGetJson, storeSetJson } from '../core/store.js';
 
 const DEG = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -296,7 +297,7 @@ export default function createCameraRig(game) {
   const settings = {
     sensitivity: 1, invertY: false, rollFollow: T.rollFollow, shake: 1, fovOffset: 0, autoShake: true, speedBlur: 1,
   };
-  try { Object.assign(settings, JSON.parse(localStorage.getItem('skyfire.camera') || '{}')); } catch { /* private mode */ }
+  try { Object.assign(settings, storeGetJson('skyfire.camera', null) || {}); } catch { /* private mode */ }
   // Settings saved before the feel fix carry the old roll-follow default (0.3, which no UI exposes): adopt the new
   // default once. Every other saved value (sensitivity, invert-Y, …) is kept as it is.
   if (!(settings.feelV >= 2)) {
@@ -1128,7 +1129,7 @@ export default function createCameraRig(game) {
   }
 
   function persist() {
-    try { localStorage.setItem('skyfire.camera', JSON.stringify(settings)); } catch { /* ignore */ }
+    try { storeSetJson('skyfire.camera', settings); } catch { /* ignore */ }
   }
 
   // ---- lock-on ------------------------------------------------------------------------------------------------
@@ -2242,7 +2243,7 @@ export default function createCameraRig(game) {
       if (input.down('KeyQ')) photo.roll += 30 * DEG * rdt;
       if (input.down('KeyE')) photo.roll -= 30 * DEG * rdt;
       if (input.pressed('KeyR')) { photo.roll = 0; photo.fov = 50; }
-      if (input.pressed('KeyP') || input.pressed('Escape') || padBtn(1)) { game.setState('play'); lockLostAt = nowReal(); }
+      if (input.pressed('KeyP') || padBtn(1)) { game.setState('play'); lockLostAt = nowReal(); }
     } else if (st === 'play' && !cine) {
       // (the aim / free-look motion of this frame: usually already applied by the early aim hook before the fixed steps)
       steerMotion(rdt);
@@ -2259,7 +2260,6 @@ export default function createCameraRig(game) {
       if (input.pressed('KeyV') || padBtn(8)) setView(viewMode === 'rider' ? 'chase' : 'rider');
       if (input.pressed('Tab') || padBtn(11)) cycleLock();
       if (input.pressed('KeyP')) game.setState('photo');
-      if (input.pressed('Escape') && !game.hud && nowReal() - lockLostAt > 0.4) game.setState('paused');
     } else if (inMenu && !cine) {
       // Title / results: drag orbits the gliding dragon (yaw is kept, the auto-orbit resumes from there on release;
       // the tilt eases back to the cinematic angle); the wheel over the canvas changes the distance.

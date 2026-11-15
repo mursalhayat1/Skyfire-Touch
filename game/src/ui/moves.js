@@ -32,6 +32,7 @@ import { h, s } from './dom.js';
 import { tipsBus } from './tips.js';
 import { project, mText } from './markers.js';
 import { tr, lang, onLang, bindText } from './i18n.js';
+import { storeGetJson } from '../core/store.js';
 
 const DEG = Math.PI / 180;
 
@@ -840,7 +841,7 @@ export default function createMovesHud(game) {
   let view = null, retEl = null, root = null;
   let aim = null, mode = null, aimLayer = null;
   const modeState = { th: 0, rising: false, spd: null, spdAt: -9, pl: null, hint: true };
-  try { modeState.hint = !JSON.parse(localStorage.getItem('skyfire.tips') || '{}')?.fly; } catch { modeState.hint = true; }
+  try { modeState.hint = !(storeGetJson('skyfire.tips', {}) || {})?.fly; } catch { modeState.hint = true; }
   const warned = new Set();
   const warnOnce = (k, e) => { if (!warned.has(k)) { warned.add(k); console.warn('[movesHud] ' + k + ' failed', e); } };
   const isPlayer = (a) => !a || a === game.player || a === game.player?.actor || (a.actor && a.actor === game.player?.actor);

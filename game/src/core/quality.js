@@ -41,8 +41,10 @@ export const QUALITY = {
 let autoResolver = null;
 export function setAutoQualityResolver(fn) { autoResolver = fn; }
 
-export function pickQuality(requested) {
-  let pick = requested || localStorageGet('skyfire.quality') || 'auto';
+export function pickQuality(requested, savedQuality) {
+  // savedQuality comes from the boot (main.js): the quality key of the adopted settings JSON
+  // (src/core/store.js keeps 'skyfire.settings' in cloud storage on a platform — no mirror read here).
+  let pick = requested || savedQuality || 'auto';
   let name = QUALITY[pick] ? pick : 'auto';
   const auto = name === 'auto';
   if (auto) {
@@ -50,8 +52,4 @@ export function pickQuality(requested) {
     name = QUALITY[resolved] ? resolved : 'high';
   }
   return { ...(QUALITY[name] || QUALITY.high), name, auto };   // auto: the watchdog owns this preset
-}
-
-function localStorageGet(k) {
-  try { return localStorage.getItem(k); } catch { return null; }
 }
