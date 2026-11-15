@@ -42,13 +42,15 @@ const bad = [];
 })(STAGE, '');
 if (bad.length) fail('non-Latin file names: ' + bad.join(', '));
 
-// 3. Zip via PowerShell Compress-Archive (entry at archive root = staged dir contents).
+// 3. Zip via Windows bsdtar (`tar.exe`, Win10+): .NET Framework's Compress-Archive AND ZipFile::CreateFromDirectory
+//    both write BACKSLASH separators in entry names on Windows PowerShell 5.1 (ZIP-spec violation) — Playgama's
+//    non-Windows extractor then serves nested paths as flat files and every subdirectory file 404s (root cause of
+//    three failed BRIDGE_NOT_INITIALIZED build checks). bsdtar writes '/' separators. Explicit top-level entries
+//    avoid the './' prefix bsdtar adds when given '.'.
 if (existsSync(ZIP)) rmSync(ZIP, { force: true });
-const ps = spawnSync('powershell', [
-  '-NoProfile', '-Command',
-  `Compress-Archive -Path '${STAGE}\\*' -DestinationPath '${ZIP}' -CompressionLevel Optimal; if ($?) { exit 0 } else { exit 1 }`,
-], { stdio: ['ignore', 'pipe', 'pipe'] });
-if (ps.status !== 0) fail('Compress-Archive failed: ' + (ps.stderr?.toString() || ps.stdout?.toString() || ps.status));
+const stageEntries = readdirSync(STAGE, { withFileTypes: true }).map((e) => e.name);
+const tar = spawnSync('tar', ['-a', '-c', '-f', ZIP, '-C', STAGE, ...stageEntries], { stdio: ['ignore', 'pipe', 'pipe'] });
+if (tar.status !== 0) fail('bsdtar zip failed: ' + (tar.stderr?.toString() || tar.status));
 
 // 4. Verify the archive: index.html at root, size budget, entry sanity.
 const zps = spawnSync('powershell', [
@@ -58,11 +60,13 @@ const zps = spawnSync('powershell', [
   `$names = $z.Entries.FullName; ` +
   `$idx = $names -contains 'index.html'; ` +
   `$cfg = $names -contains 'playgama-bridge-config.json'; ` +
+  `$bs = ($names | Where-Object { $_.Contains('\\') }).Count; ` +
+  `$nested = $names -contains 'src/main.js'; ` +
   `$uncompressed = ($z.Entries | Measure-Object Length -Sum).Sum; ` +
   `$zipBytes = (Get-Item '${ZIP}').Length; ` +
   `$count = $z.Entries.Count; ` +
   `$z.Dispose(); ` +
-  `"indexHtml=$idx configJson=$cfg count=$count uncompressed=$uncompressed zipBytes=$zipBytes"`,
+  `"indexHtml=$idx configJson=$cfg backslashEntries=$bs nestedOk=$nested count=$count uncompressed=$uncompressed zipBytes=$zipBytes"`,
 ], { stdio: ['ignore', 'pipe', 'pipe'] });
 const out = zps.stdout?.toString() || '';
 console.log('[zip] ' + out.trim());
