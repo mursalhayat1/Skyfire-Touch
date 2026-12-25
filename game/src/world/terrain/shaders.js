@@ -176,7 +176,7 @@ vec3 paintOuter(vec3 p, vec3 N, float rough, float sea, out float forestOut, out
   vec3 forest = mix(srgb(vec3(0.13, 0.33, 0.25)), srgb(vec3(0.27, 0.52, 0.27)), crown);
   forest = mix(forest, srgb(vec3(0.36, 0.60, 0.30)), smoothstep(0.62, 0.8, n2) * 0.6) * (0.9 + 0.2 * n1);
   float strata = 0.5 + 0.5 * sin(p.y / 23.0 + 3.0 * n2);
-  vec3 rock = mix(srgb(vec3(0.663, 0.643, 0.722)), srgb(vec3(0.847, 0.80, 0.69)), strata);
+  vec3 rock = mix(srgb(vec3(0.40, 0.54, 0.63)), srgb(vec3(0.69, 0.79, 0.83)), strata);
   float snow = smoothstep(2050.0, 2350.0, p.y + 200.0 * n2) * smoothstep(0.6, 0.3, slope);
   vec3 c = meadow;
   c = mix(c, forest, fo);
@@ -339,7 +339,7 @@ void main() {
   if (wall > 0.0) {
     float lw = dot(alb, vec3(0.2126, 0.7152, 0.0722));
     float strata = clamp(nzs(vW.xz / 420.0 + vec2(0.0, vW.y / 900.0)) * 1.4 - 0.2, 0.0, 1.0);   // broad, no fine bands (they alias far away)
-    vec3 wallC = mix(srgb(vec3(0.56, 0.60, 0.53)), srgb(vec3(0.74, 0.72, 0.62)), strata) * (0.8 + 0.5 * clamp(lw * 2.5, 0.0, 1.0));
+    vec3 wallC = mix(srgb(vec3(0.43, 0.57, 0.64)), srgb(vec3(0.68, 0.77, 0.81)), strata) * (0.8 + 0.5 * clamp(lw * 2.5, 0.0, 1.0));
     alb = mix(alb, wallC, wall * 0.9);
     rock = max(rock, wall);
   }

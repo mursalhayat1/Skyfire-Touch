@@ -120,7 +120,7 @@ void main() {
     ndl += (nz - 0.5) * uLeaf * (1.0 - smoothstep(300.0, 900.0, distance(cameraPosition, vW)));
   }
   float cs = cloudShadow(vW);
-  float band = smoothstep(-0.05, 0.12, ndl);
+  float band = smoothstep(-0.09, 0.19, ndl);
   float lit = band * mix(0.2, 1.0, cs);
   vec3 sun = atmoSunColor * uLight;
   vec3 alb = vCol;
@@ -158,8 +158,8 @@ export function propMaterial(game, opts = {}) {
       uFade: { value: new THREE.Vector2(...(opts.fade || [0, 0])) },
       uXfade: { value: new THREE.Vector3(...(opts.xfade || [0, 0, 0])) },
       uThin: { value: new THREE.Vector4(...(opts.thin || [0, 0, 0, 0])) },
-      uShade: { value: new THREE.Vector3(...(opts.shade || [0.40, 0.43, 0.62])) },
-      uSkyFill: { value: new THREE.Vector3(...(opts.skyFill || [0.008, 0.011, 0.032])) },
+      uShade: { value: new THREE.Vector3(...(opts.shade || [0.42, 0.52, 0.64])) },
+      uSkyFill: { value: new THREE.Vector3(...(opts.skyFill || [0.014, 0.026, 0.045])) },
       uRim: { value: opts.rim ?? 1 },
       uBackGlow: { value: opts.backGlow ?? 0 },
       uLight: { value: 1 },

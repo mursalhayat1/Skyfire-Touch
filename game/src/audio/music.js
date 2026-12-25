@@ -108,6 +108,12 @@ export class Music {
   setMode(mode) { if (SONGS[mode] || mode === 'silent') this.nextMode = mode; }
   setIntensity(v) { this.intensity = Math.min(1, Math.max(0, v)); this._mix(); }
 
+  /** (3.3.2) The shipped title file owns the music bus: every synth layer down at once. Its already
+   *  scheduled bars ring out into the zeroed gains; tick() stops scheduling while audio.js holds the file. */
+  hush(at = this.ctx.currentTime) {
+    for (const L of Object.values(this.layers)) { L.g.gain.cancelScheduledValues(at); L.g.gain.setTargetAtTime(0, at, 0.1); }
+  }
+
   _mix(at = this.ctx.currentTime, tc = 0.6) {
     const tgt = layerTargets(this.mode, this.intensity);
     for (const [k, L] of Object.entries(this.layers)) L.g.gain.setTargetAtTime(tgt[k] ?? 0, at, tc);
@@ -124,7 +130,9 @@ export class Music {
         this.song = SONGS[this.mode] || null;
         this._mix(this.next, 0.35);
       }
-      if (!this.song) { this.next += 1; continue; }
+      // silent: stay pinned to the clock so leaving silent mode starts the next mode ~0.1 s later
+      // (advancing `next` here used to let it drift ~11 s per real second over a held silence)
+      if (!this.song) { this.next = Math.max(this.next, now + 0.1); continue; }
       const beat = 60 / this.song.bpm;
       this._bar(this.next, beat);
       this.next += beat * 4;

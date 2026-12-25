@@ -148,24 +148,26 @@ export const PRESETS = {
     // Wave 2 look pass vs the key art (assets/textures/keyart.jpg): deep azure zenith reaching lower (skyCurve),
     // cyan-leaning horizon / haze (key art #9ecde3, far hills #afccd7), cloud shadows blue instead of lavender
     // (#8a9ad4 -> #96b6d4, key art #95b3c4), grade shadows and vignette blue instead of violet.
-    sunDir: dirFrom(38.4, AZIMUTH), sunColor: [0xfff6ec, 3.3],
-    zenith: 0x1249a0, horizon: 0xa2cfe8, haze: 0xa8cce4, hazeSun: 0xf3e2c4, skyCurve: 0.3,
-    density: 0.00012, falloff: 1 / 2200, farTint: 0xb4d4ea, farDist: 7000,
-    sunLight: [0xfff6ea, 3.0], shade: 0xb8bde8, rim: 0xfff2dc, skyUp: 0x243a70, bounce: 0x3a3428,
-    hemiSky: [0xa8c8f0, 1.15], hemiGround: 0x7a7458,
-    cloudLit: 0xfffaf0, cloudShade: 0x96b6d4, cloudDeep: 0x7896c2,
-    // Wave 4 valley mist: pale sunlit morning mist pooled on the valley floor (key art: river valley in soft haze).
-    mist: { density: 0.001, above: 70, below: 60, noise: 0.7, color: 0xdfe8ec },
-    grade: { exposure: 1.0, saturation: 1.14, contrast: 1.04, warmth: 0.0, bloom: 0.75, godrays: 0.6, vignette: 0.3,
-      flare: 0.55, shadowTint: 0x22407a, shadowAmt: 0.07, highlightTint: 0xfffcf6, raysColor: 0xfff2dc,
-      vignetteTint: [0.8, 0.86, 0.94] },
+    sunDir: dirFrom(38.4, AZIMUTH), sunColor: [0xfff7ee, 3.25],
+    // Storybook look: vivid azure zenith, saturated cyan horizon and a cream-warm sun, sampled against the new
+    // Riders of the Cloud Sea art direction. The horizon stays blue rather than washing to lavender/grey.
+    zenith: 0x0876ba, horizon: 0x69bfe1, haze: 0x88c8e2, hazeSun: 0xf5e5ca, skyCurve: 0.34,
+    density: 0.000115, falloff: 1 / 2250, farTint: 0xb1d3e6, farDist: 7000,
+    sunLight: [0xfff7ee, 3.0], shade: 0x94b6d1, rim: 0xffe0b6, skyUp: 0x4a7797, bounce: 0x514a3e,
+    hemiSky: [0x83c1e2, 1.18], hemiGround: 0x827b63,
+    cloudLit: 0xfffbf3, cloudShade: 0xa4c6dc, cloudDeep: 0x7f9fbe,
+    // Pale blue-white sunlit mist keeps distant terrain layered without hiding silhouettes.
+    mist: { density: 0.00095, above: 72, below: 62, noise: 0.65, color: 0xe3f1f5 },
+    grade: { exposure: 1.025, saturation: 1.08, contrast: 1.015, warmth: 0.015, bloom: 0.58, godrays: 0.52, vignette: 0.16,
+      flare: 0.34, shadowTint: 0x254d70, shadowAmt: 0.055, highlightTint: 0xfffcf5, raysColor: 0xffe8c9,
+      vignetteTint: [0.84, 0.9, 0.96] },
   },
   storm: {
     // Wave 2: slate / steel blue instead of bruised violet-mauve (the titan fight read purple); warm sun kept.
     sunDir: dirFrom(21, AZIMUTH + 18), sunColor: [0xffb870, 3.8],
     zenith: 0x1c2c4c, horizon: 0x7f8a9c, haze: 0x6a7488, hazeSun: 0xf2a862,
-    density: 0.00018, falloff: 1 / 2400, farTint: 0x8e9ab0, farDist: 5000,
-    sunLight: [0xffcf94, 2.7], shade: 0x9098b8, rim: 0xffb676, skyUp: 0x1a2238, bounce: 0x3e2a26,
+    density: 0.00018, falloff: 1 / 2400, farTint: 0x91a9bd, farDist: 5000,
+    sunLight: [0xffcf94, 2.7], shade: 0x839db8, rim: 0xffc58a, skyUp: 0x263d58, bounce: 0x4b4037,
     hemiSky: [0x6a7896, 1.0], hemiGround: 0x4a3c34,
     cloudLit: 0xf6dcc0, cloudShade: 0x66728e, cloudDeep: 0x434c68,
     mist: { density: 0.0012, above: 85, below: 60, noise: 0.6, color: 0x7e8798 },
@@ -177,8 +179,8 @@ export const PRESETS = {
     // Wave 2: golden hour with a bluer upper sky and blue (not violet) cloud shadows; peach-gold horizon kept.
     sunDir: dirFrom(9, AZIMUTH + 8), sunColor: [0xffc88a, 3.2],
     zenith: 0x2a5cb4, horizon: 0xffd2a0, haze: 0xbfc4d6, hazeSun: 0xffcf98, skyCurve: 0.3,
-    density: 0.00013, falloff: 1 / 2000, farTint: 0xcfd0e0, farDist: 7000,
-    sunLight: [0xffd6a6, 2.85], shade: 0xa8a0d0, rim: 0xffc98a, skyUp: 0x1c2448, bounce: 0x4a3428,
+    density: 0.00013, falloff: 1 / 2000, farTint: 0xc4d5e1, farDist: 7000,
+    sunLight: [0xffd6a6, 2.85], shade: 0x9aaecb, rim: 0xffd19c, skyUp: 0x294665, bounce: 0x514032,
     hemiSky: [0xa8b0e0, 1.05], hemiGround: 0x7a5c44,
     cloudLit: 0xfff0d8, cloudShade: 0xa0a8cc, cloudDeep: 0x7e88b4,
     mist: { density: 0.0022, above: 90, below: 60, noise: 0.7, color: 0xf4d8bc },

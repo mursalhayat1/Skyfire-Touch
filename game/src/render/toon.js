@@ -459,13 +459,13 @@ export default function createToon(game) {
       if (opts.toonData) m.defines.TOON_DATA_ATTR = '';
       const u = {
         toonMid: { value: opts.mid ?? 0.0 },
-        toonSoft: { value: opts.soft ?? 0.025 },
-        toonBand: { value: opts.band ?? 0.16 },
+        toonSoft: { value: opts.soft ?? 0.05 },
+        toonBand: { value: opts.band ?? 0.19 },
         toonSpec: { value: opts.spec ?? 0 },
         toonSpecSize: { value: opts.specSize ?? 0.05 },
         toonRimWidth: { value: opts.rimWidth ?? (opts.rimPower ? THREE.MathUtils.clamp(1 / opts.rimPower, 0.12, 0.6) : 0.26) },
-        toonRimStrength: { value: opts.rimStrength ?? 0.75 },
-        toonShadeSat: { value: opts.shadeSat ?? 1.2 },
+        toonRimStrength: { value: opts.rimStrength ?? 0.66 },
+        toonShadeSat: { value: opts.shadeSat ?? 1.08 },
         toonTrans: { value: opts.trans ?? 0 },
         toonTransColor: { value: toColor(opts.transColor, 0xfff0d0) },
         toonNormalMix: { value: opts.normalMap ? (opts.normalStrength ?? 0.35) : 0 },
@@ -478,12 +478,12 @@ export default function createToon(game) {
         // wave 4 form shading (only where keyLight > 0; the shared toonLook switches all of it)
         toonFormCos: { value: Math.cos(THREE.MathUtils.degToRad(opts.formAngle ?? 58)) },
         toonFormMid: { value: opts.formMid ?? 0.15 },
-        toonHiK: { value: opts.highlight ?? 0.7 },
+        toonHiK: { value: opts.highlight ?? 0.58 },
         toonHiEdge: { value: opts.highlightEdge ?? 0.6 },
         toonSpecAuto: { value: opts.specAuto ?? 0.7 },
-        toonAOBias: { value: opts.aoBias ?? 0.45 },
-        toonRimShade: { value: opts.rimShade ?? 0.6 },
-        toonShadeDeep: { value: opts.shadeDeep ?? 0.82 },
+        toonAOBias: { value: opts.aoBias ?? 0.40 },
+        toonRimShade: { value: opts.rimShade ?? 0.48 },
+        toonShadeDeep: { value: opts.shadeDeep ?? 0.88 },
       };
       if (opts.shade !== undefined) u.toonShadeTint = { value: toColor(opts.shade) };
       if (opts.rim !== undefined) u.toonRimColor = { value: toColor(opts.rim) };
@@ -539,9 +539,9 @@ export default function createToon(game) {
       const ou = {
         olWidth: { value: opts.width ?? 0.035 },
         olMinPx: { value: opts.minPx ?? 1.0 },
-        olMaxPx: { value: opts.maxPx ?? 2.6 },
+        olMaxPx: { value: opts.maxPx ?? 2.2 },
         olZPush: { value: opts.zPush ?? 0.0006 },
-        olTint: { value: toColor(opts.tint, 0x786878) },
+        olTint: { value: toColor(opts.tint, 0x647b8b) },
         olUseAlbedo: { value: flat ? 0 : 1 },
         override: { value: new THREE.Vector4(0, 0, 0, 0) },
       };

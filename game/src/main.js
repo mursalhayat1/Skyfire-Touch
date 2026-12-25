@@ -20,6 +20,26 @@ for (const [k, v] of new URLSearchParams(globalThis.SKYFIRE_PARAMS || '')) if (!
 const canvas = document.getElementById('view');
 const bootFill = document.getElementById('boot-fill');
 const bootNote = document.getElementById('boot-note');
+const bootTrack = document.getElementById('boot-track');
+const bootDragon = document.getElementById('boot-dragon');
+const bootPercent = document.getElementById('boot-percent');
+
+// Keep the dragon aligned with real loader progress; no fake timer is used.
+let currentBootProgress = 0;
+function setBootProgress(value) {
+  const p = Math.max(0, Math.min(1, Number.isFinite(Number(value)) ? Number(value) : 0));
+  currentBootProgress = p;
+  const percent = Math.round(p * 100);
+  if (bootFill) bootFill.style.width = percent + '%';
+  if (bootPercent) bootPercent.textContent = percent + '%';
+  if (bootTrack) bootTrack.setAttribute('aria-valuenow', String(percent));
+  if (bootDragon && bootTrack) {
+    const inset = 28;
+    const travel = Math.max(0, bootTrack.clientWidth - inset * 2);
+    bootDragon.style.transform = `translate3d(${inset + travel * p}px, 0, 0) translateX(-50%)`;
+  }
+}
+if (typeof window !== 'undefined') window.addEventListener('resize', () => setBootProgress(currentBootProgress), { passive: true });
 const errors = [];
 
 // Languages (29.09): the boot screen in the player's language — index.html's static English lines are replaced at once
@@ -35,14 +55,8 @@ const BOOT_STEP = {
   movesHud: () => tr('Preparing movesHud…'), touchUI: () => tr('Preparing touchUI…'), pipeline: () => tr('Preparing pipeline…'),
 };
 const bootStep = (name) => (BOOT_STEP[name] ? BOOT_STEP[name]() : lang() === 'en' ? `Preparing ${name}…` : tr('Preparing…'));
-{
-  const sub = document.querySelector('#boot .boot-sub');
-  if (lang() !== 'en') {
-    if (sub) sub.textContent = tr('Riders of the Cloud Sea');
-    if (bootNote) bootNote.textContent = tr('Loading…');
-  }
-  for (const el of [sub, bootNote]) if (el) el.style.visibility = '';
-}
+if (bootNote) bootNote.textContent = tr('Loading…');
+setBootProgress(0);
 const setTitle = () => { document.title = 'Skyfire: ' + tr('Riders of the Cloud Sea'); };
 setTitle();
 onLang(setTitle);
@@ -158,9 +172,10 @@ async function boot() {
 
   await game.init((p, name) => {
     bridge.progress(p * 100);            // platform loading progress (no-op without the SDK)
-    bootFill.style.width = Math.round(p * 100) + '%';
+    setBootProgress(p);
     bootNote.textContent = bootStep(name);
   });
+  setBootProgress(1);
   if (sandboxModule?.setup) await sandboxModule.setup(game);
 
   document.getElementById('boot').classList.add('hidden');

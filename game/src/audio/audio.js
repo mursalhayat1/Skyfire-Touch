@@ -712,6 +712,8 @@ export default function createAudio(game) {
       musicBus = ctx.createGain(); musicBus.connect(master);
       uiBus = ctx.createGain(); uiBus.connect(master);
       music = new Music(ctx, musicBus, bank);
+      audio.taps = { master: comp, sfx: sfxBus, music: musicBus, ui: uiBus };   // (3.3.2) capture harness taps
+      decodeFiles();                      // decode any already-fetched audio files against the live ctx
       audio.ctx = ctx; audio.unlocked = true;
       applyVolumes();
       autoMusic();
@@ -763,6 +765,12 @@ export default function createAudio(game) {
     stats: { played: {}, loops: {} },     // counters for tests / the debug overlay
     muted: !!getSettings().muted,
     platformMuted: false,                 // (bridge 11.26) platform AUDIO_STATE_CHANGED — survives settings events
+    // (Playgama 3.3.2) shipped audio files (assets/audio/*.mp3): filesLoaded once every fetch settled,
+    // files.loaded/missing list what actually decoded; taps exposes the mixer buses for the capture
+    // harness (tests/audio-capture.html) and the debug overlay.
+    filesLoaded: false,
+    files: { status: 'loading', loaded: [], missing: [] },
+    taps: null,
 
     play(name, opts = {}) {
       const fn = SOUNDS[name] || MOVE_SOUNDS[name];
@@ -782,7 +790,18 @@ export default function createAudio(game) {
         const v = makeVoice(bus, pos, opts.ref ?? meta.ref ?? 40, opts.volume ?? 1);
         const params = { ...opts, far: opts.far ?? (pos ? clamp(dist / 3000, 0, 1) : 0) };
         delete params.pos; delete params.budget; delete params.budgetMax;
-        const dur = fn(ctx, bank, v.input, t, params) || 1;
+        let dur = 0;
+        // (3.3.2) the shipped capture of this sound (assets/audio/sfx-*.mp3) replaces the synth voice —
+        // same voice chain (budget, distance air/panner, bus, master); the synth below stays as fallback
+        const fileKey = name === 'levelUp' && opts.big ? 'levelUpBig' : name;
+        const fileBuf = fileFor(fileKey);
+        if (fileBuf) {
+          const rate = clamp(+opts.rate || 1, 0.25, 4);
+          const src = ctx.createBufferSource();
+          src.buffer = fileBuf; src.playbackRate.value = rate;
+          src.connect(v.input); src.start(t);
+          dur = fileBuf.duration / rate;
+        } else dur = fn(ctx, bank, v.input, t, params) || 1;
         audio.stats.played[name] = (audio.stats.played[name] || 0) + 1;
         release(v, delay + dur + 0.6);
         return true;
@@ -881,7 +900,79 @@ export default function createAudio(game) {
     },
   };
 
+  // ---------- (Playgama 3.3.2) shipped audio files ----------
+  // The moderation rules require sound recorded/produced with audio tools and shipped as compressed files.
+  // tests/audio-capture.html captured this game's own synth voices and title score into assets/audio/*.mp3;
+  // a loaded file replaces that sound's synth voice (same voice chain, buses and volume/mute settings), a
+  // missing file (offline dev server, trimmed build) leaves the synth path above untouched as the fallback.
+  const AUDIO_BASE = new URL('../../assets/audio/', import.meta.url);
+  const AUDIO_FILES = {
+    musicTitle: 'music.mp3',
+    fireball: 'sfx-fireball.mp3', explosion: 'sfx-explosion.mp3', hit: 'sfx-hit.mp3', hitmarker: 'sfx-hitmarker.mp3',
+    kill: 'sfx-kill.mp3', lock: 'sfx-lock.mp3', boost: 'sfx-boost.mp3', dodge: 'sfx-dodge.mp3',
+    uiMove: 'sfx-ui-move.mp3', uiSelect: 'sfx-ui-select.mp3', uiBack: 'sfx-ui-back.mp3',
+    levelUp: 'sfx-levelup.mp3', levelUpBig: 'sfx-levelup-big.mp3',
+    wingbeat: 'sfx-wingbeat.mp3', roar: 'sfx-roar.mp3', waveHorn: 'sfx-wave-horn.mp3', boltThunder: 'sfx-bolt.mp3',
+  };
+  const fileBufs = new Map();             // key -> AudioBuffer, decoded against the live ctx in decodeFiles()
+  const fileBytes = new Map();            // key -> ArrayBuffer until a ctx exists to decode it
+  let filesPending = Object.keys(AUDIO_FILES).length;
+  for (const [key, file] of Object.entries(AUDIO_FILES)) {
+    fetch(new URL(file, AUDIO_BASE).href)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => { if (ab) fileBytes.set(key, ab); else audio.files.missing.push(key); })
+      .catch(() => audio.files.missing.push(key))
+      .finally(() => {
+        if (--filesPending === 0) {
+          audio.files.status = 'ready';
+          audio.filesLoaded = true;
+          decodeFiles();                  // a gesture may already have unlocked the ctx during the fetch
+        }
+      });
+  }
+  const fileFor = (name) => fileBufs.get(name) || null;
+  /** Decode fetched files against the live context (called from unlock() and when the last fetch settles). */
+  function decodeFiles() {
+    if (!ctx) return;
+    for (const [key, ab] of [...fileBytes]) {
+      fileBytes.delete(key);
+      const done = (buf) => {
+        if (buf) { fileBufs.set(key, buf); audio.files.loaded.push(key); if (key === 'musicTitle') autoMusic(); }
+        else audio.files.missing.push(key);
+      };
+      ctx.decodeAudioData(ab).then(done, () => done(null));
+    }
+  }
+
   // ---------- music automation ----------
+  let musicFileOn = false, musicFileSrc = null, musicFileGain = null;
+  /** (3.3.2) The shipped title score (assets/audio/music.mp3) loops through the same musicBus the synth
+   *  score uses, so the music volume, pause dampening and mute settings apply unchanged. */
+  function setMusicFile(on) {
+    if (on === musicFileOn) return;
+    musicFileOn = on;
+    const now = ctx ? ctx.currentTime : 0;
+    if (on && fileBufs.get('musicTitle')) {
+      musicFileGain = ctx.createGain();
+      musicFileGain.gain.setValueAtTime(EPS, now);
+      musicFileGain.gain.linearRampToValueAtTime(1, now + 0.3);
+      musicFileGain.connect(musicBus);
+      const src = ctx.createBufferSource();
+      src.buffer = fileBufs.get('musicTitle');
+      src.loop = true;                    // the capture is bar-aligned: exactly two title loops per repeat
+      src.connect(musicFileGain);
+      src.start(now + 0.05);
+      musicFileSrc = src;
+      if (music) music.hush();            // the synth score's layers down at once; its scheduling stops below
+    } else if (musicFileSrc) {
+      musicFileGain.gain.cancelScheduledValues(now);
+      musicFileGain.gain.setTargetAtTime(0, now, 0.25);
+      try { musicFileSrc.stop(now + 1.2); } catch { /* already stopped */ }
+      const src = musicFileSrc, g = musicFileGain;
+      setTimeout(() => { try { src.disconnect(); g.disconnect(); } catch { /* gone */ } }, 1600);
+      musicFileSrc = null; musicFileGain = null;
+    }
+  }
   function applyMusic(x) {
     if (!music) return;
     if (typeof x === 'number') { music.setMode(x < 0.45 ? 'explore' : 'combat'); music.setIntensity(x); }
@@ -891,7 +982,12 @@ export default function createAudio(game) {
   function autoMusic() {
     if (!music) return;
     const st = game.state, ph = game.director?.phase;
-    if (st === 'title' || st === 'loading') return applyMusic('title');
+    if (st === 'title' || st === 'loading') {
+      setMusicFile(!!fileBufs.get('musicTitle'));   // the shipped title file (3.3.2), else the synth score
+      if (musicFileOn) return;
+      return applyMusic('title');
+    }
+    setMusicFile(false);
     if (st === 'victory' || ph === 'victory') return applyMusic('victory');
     if (st === 'defeat' || ph === 'defeat') return applyMusic('defeat');
     if (override !== null) return applyMusic(override);
@@ -1312,8 +1408,8 @@ export default function createAudio(game) {
       if (dodge && !prevDodge) audio.play('dodge');
       prevDodge = dodge;
     }
-    // automatic combat intensity (without a named override)
-    if (override === null && music && music.mode !== 'boss' && !/titan|victory|defeat/.test(game.director?.phase || '')) {
+    // automatic combat intensity (without a named override; not while the shipped title file owns the bus)
+    if (override === null && !musicFileOn && music && music.mode !== 'boss' && !/titan|victory|defeat/.test(game.director?.phase || '')) {
       const i = combatIntensity();
       music.setMode(i < 0.45 ? 'explore' : 'combat');
       if (Math.abs(i - music.intensity) > 0.05) music.setIntensity(i);
@@ -1321,8 +1417,9 @@ export default function createAudio(game) {
     return undefined;
   }
 
-  // Music scheduler runs on a timer (not rAF) so render hitches never starve it.
-  setInterval(() => { if (music && ctx && ctx.state === 'running') { try { music.tick(ctx.currentTime + 0.6); } catch (e) { warnOnce('music', 'music', e); } } }, 90);
+  // Music scheduler runs on a timer (not rAF) so render hitches never starve it. The shipped title file
+  // (3.3.2) replaces the scheduled score while it owns the music bus.
+  setInterval(() => { if (music && ctx && ctx.state === 'running' && !musicFileOn) { try { music.tick(ctx.currentTime + 0.6); } catch (e) { warnOnce('music', 'music', e); } } }, 90);
 
   return audio;
 }

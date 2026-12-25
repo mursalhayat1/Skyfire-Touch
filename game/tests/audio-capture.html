@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Playgama Bridge SDK (v2): must be the first script, loaded normally — same boot order as index.html. -->
+<script src="../vendor/bridge/playgama-bridge.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Skyfire — audio capture (3.3.2)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../styles.css">
+<script>globalThis.SKYFIRE_PARAMS = "";</script>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/addons/" } }
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="view" tabindex="0" aria-label="Game view"></canvas>
+  <div id="ui" aria-live="polite"></div>
+  <div id="boot" class="boot">
+    <div class="boot-title">SKYFIRE</div>
+    <div class="boot-sub" style="visibility:hidden">Riders of the Cloud Sea</div>
+    <div class="boot-bar"><i id="boot-fill"></i></div>
+    <div class="boot-note" id="boot-note" style="visibility:hidden">Loading…</div>
+  </div>
+</div>
+<!-- capture status overlay (removed with the harness; never part of the shipped game) -->
+<div id="cap" style="position:fixed;left:8px;top:8px;z-index:9999;font:12px/1.5 monospace;color:#7fff7f;background:rgba(0,0,0,.78);padding:6px 10px;white-space:pre;max-width:70vw"></div>
+<!-- 3.3.2 capture encoder: lamejs (MP3), tests-only — not part of the game bundle -->
+<script src="./lame.min.js"></script>
+<!-- capture driver runs before the game so it can start polling for the boot immediately -->
+<script type="module" src="./audio-capture.mjs"></script>
+<script type="module" src="../src/main.js"></script>
+</body>
+</html>

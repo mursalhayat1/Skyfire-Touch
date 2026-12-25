@@ -20,11 +20,52 @@
 <div id="app">
   <canvas id="view" tabindex="0" aria-label="Game view"></canvas>
   <div id="ui" aria-live="polite"></div>
-  <div id="boot" class="boot">
-    <div class="boot-title">SKYFIRE</div>
-    <div class="boot-sub" style="visibility:hidden">Riders of the Cloud Sea</div>
-    <div class="boot-bar"><i id="boot-fill"></i></div>
-    <div class="boot-note" id="boot-note" style="visibility:hidden">Loading…</div>
+  <div id="boot" class="boot" role="status" aria-live="polite" aria-label="Loading Skyfire">
+    <section class="boot-panel" aria-label="Game loading progress">
+      <div class="boot-head">
+        <div class="boot-heading-copy">
+          <span class="boot-overline">THE CLOUD SEA AWAITS</span>
+          <span class="boot-caption">PREPARING YOUR ADVENTURE</span>
+        </div>
+        <span class="boot-percent" id="boot-percent" aria-hidden="true">0%</span>
+      </div>
+      <div class="boot-track" id="boot-track" role="progressbar" aria-label="Loading game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="boot-bar"><i id="boot-fill"></i></div>
+        <div class="boot-dragon" id="boot-dragon" aria-hidden="true">
+          <svg viewBox="0 0 100 64" focusable="false">
+            <defs>
+              <linearGradient id="boot-dragon-body" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#fff0b2"/>
+                <stop offset=".42" stop-color="#ffb65f"/>
+                <stop offset="1" stop-color="#d94d39"/>
+              </linearGradient>
+              <linearGradient id="boot-dragon-wing" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffe7a0"/>
+                <stop offset="1" stop-color="#f17a50"/>
+              </linearGradient>
+            </defs>
+            <g class="boot-wing-back">
+              <path d="M48 29 C35 8 20 3 7 8 C17 11 18 21 22 34 C30 27 39 26 48 37 Z" fill="#b94e43" stroke="#ffe6a0" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M23 32 L13 11 M23 32 L36 13 M23 32 L41 25" fill="none" stroke="#ffd18a" stroke-width="1.4" opacity=".85"/>
+            </g>
+            <path d="M34 39 C20 47 13 45 4 40 C13 53 27 53 40 43" fill="none" stroke="#f2764f" stroke-width="4" stroke-linecap="round"/>
+            <path d="M30 39 C39 29 57 28 70 34 C78 37 82 35 89 30 C88 40 82 45 72 45 L55 47 C44 48 37 45 30 39Z" fill="url(#boot-dragon-body)" stroke="#78394a" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M67 34 C72 21 82 18 91 22 C95 24 96 29 92 32 L84 38 L72 40Z" fill="url(#boot-dragon-body)" stroke="#78394a" stroke-width="1.5"/>
+            <path d="M82 22 L84 15 L88 22 M91 23 L97 19 L95 27" fill="#f9c36e" stroke="#78394a" stroke-width="1.2" stroke-linejoin="round"/>
+            <circle cx="89" cy="27" r="1.7" fill="#17375b"/>
+            <path d="M88 34 Q94 36 97 33" fill="none" stroke="#7b3440" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M43 44 L39 53 L45 52 L49 44 M62 44 L60 53 L66 52 L68 43" fill="none" stroke="#9a463f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M48 31 C47 16 57 7 72 8 C65 17 64 26 58 35Z" fill="url(#boot-dragon-wing)" stroke="#78394a" stroke-width="1.5" stroke-linejoin="round" class="boot-wing-front"/>
+            <path d="M51 31 L69 11 M52 31 L63 16 M56 32 L70 23" fill="none" stroke="#a84d46" stroke-width="1.2" opacity=".8" class="boot-wing-ribs"/>
+          </svg>
+          <span class="boot-dragon-glow"></span>
+        </div>
+      </div>
+      <div class="boot-foot">
+        <span class="boot-note" id="boot-note">Loading…</span>
+        <span class="boot-footmark"><i></i> WORLD INITIALIZATION</span>
+      </div>
+    </section>
   </div>
 </div>
 <script type="module" src="./src/main.js"></script>
